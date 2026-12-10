@@ -1,0 +1,316 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local plr = Players.LocalPlayer
+
+local DEV, DISCORD = "fxzle", "discord.gg/czQnpCmTB"
+
+local ok, WindUI = pcall(function()
+	return loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+end)
+if not ok or not WindUI then return end
+
+local bgIds = {
+	"rbxassetid://91058594739169", "rbxassetid://83296191282520", "rbxassetid://10039618734",
+	"rbxassetid://140145334415261", "rbxassetid://70585772187354", "rbxassetid://139321042825616",
+	"rbxassetid://116890020704841", "rbxassetid://126519267203224", "rbxassetid://73290556702979",
+	"rbxassetid://96891397688508", "rbxassetid://118430925194305", "rbxassetid://72861082408515",
+	"rbxassetid://111960353660490", "rbxassetid://117506604414812", "rbxassetid://100339467909522",
+	"rbxassetid://121717047689997", "rbxassetid://71163865544493", "rbxassetid://73539294944417",
+	"rbxassetid://133958847318346"
+}
+local bgOrder, bgMap, bgSet = {}, {}, {}
+for i, id in ipairs(bgIds) do
+	local k = "Background " .. i
+	bgOrder[i], bgMap[k], bgSet[id] = k, id, true
+end
+
+local Window = WindUI:CreateWindow({
+	Title = "AutoFarm",
+	Icon = "gift",
+	Author = "by " .. DEV,
+	Folder = "AutoFarm",
+	Theme = "Dark",
+	Background = bgMap["Background 1"],
+	BackgroundImageTransparency = 0.45
+})
+
+local function copy(v)
+	if typeof(setclipboard) == "function" then
+		pcall(function() setclipboard(tostring(v)) end)
+	end
+end
+
+local curBg = bgMap["Background 1"]
+local function setBg(id)
+	if not id then return end
+	local prev = curBg
+	curBg = id
+	local roots = { plr:FindFirstChildOfClass("PlayerGui") }
+	pcall(function() table.insert(roots, game:GetService("CoreGui")) end)
+	if typeof(gethui) == "function" then
+		pcall(function()
+			local h = gethui()
+			if h then table.insert(roots, h) end
+		end)
+	end
+	for _, r in ipairs(roots) do
+		if r then
+			pcall(function()
+				for _, d in ipairs(r:GetDescendants()) do
+					if (d:IsA("ImageLabel") or d:IsA("ImageButton")) and (d.Image == prev or bgSet[d.Image]) then
+						d.Image = id
+					end
+				end
+			end)
+		end
+	end
+end
+
+local Cfg = {
+	AutoFarm = false,
+	AutoPresent = false,
+	NoClip = true,
+	Method = "Tween", -- "Tween" o "Teleport"
+	Speed = 85
+}
+
+local touchBusy = false
+local lastPresentTick = 0
+
+local function getRoot()
+	local char = plr.Character
+	if not char then return nil end
+	return char:FindFirstChild("HumanoidRootPart")
+end
+
+local function setNoClip(char, enabled)
+	if not char then return end
+	for _, part in ipairs(char:GetDescendants()) do
+		if part:IsA("BasePart") then
+			part.CanCollide = not enabled
+		end
+	end
+end
+
+local function getItemPosition(obj)
+	if not obj or not obj.Parent then return nil end
+	if obj:IsA("BasePart") then
+		return obj.Position
+	elseif obj:IsA("Model") then
+		local primary = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
+		if primary then
+			return primary.Position
+		end
+		local okPivot, cf = pcall(function() return obj:GetPivot() end)
+		if okPivot and cf then
+			return cf.Position
+		end
+	end
+	return nil
+end
+
+local function getNearestFromFolder(folderName)
+	local root = getRoot()
+	local folder = Workspace:FindFirstChild(folderName)
+	if not root or not folder then return nil, nil end
+
+	local closestObj, closestPos, closestDist = nil, nil, math.huge
+	for _, item in ipairs(folder:GetDescendants()) do
+		local pos = getItemPosition(item)
+		if pos then
+			local dist = (pos - root.Position).Magnitude
+			if dist < closestDist then
+				closestDist = dist
+				closestObj = item
+				closestPos = pos
+			end
+		end
+	end
+
+	return closestObj, closestPos
+end
+
+local function triggerPromptsAndClick(obj)
+	if not obj then return end
+	for _, desc in ipairs(obj:GetDescendants()) do
+		if desc:IsA("ProximityPrompt") and typeof(fireproximityprompt) == "function" then
+			pcall(function() fireproximityprompt(desc) end)
+		elseif desc:IsA("ClickDetector") and typeof(fireclickdetector) == "function" then
+			pcall(function() fireclickdetector(desc) end)
+		end
+	end
+	if obj:IsA("ProximityPrompt") and typeof(fireproximityprompt) == "function" then
+		pcall(function() fireproximityprompt(obj) end)
+	elseif obj:IsA("ClickDetector") and typeof(fireclickdetector) == "function" then
+		pcall(function() fireclickdetector(obj) end)
+	end
+end
+
+local function triggerTouch(obj, root)
+	if not obj or not root then return end
+	triggerPromptsAndClick(obj)
+
+	if touchBusy or typeof(firetouchinterest) ~= "function" then return end
+	touchBusy = true
+	task.spawn(function()
+		local function fireOnPart(part)
+			if part and part:IsA("BasePart") and part.Parent then
+				pcall(function()
+					firetouchinterest(root, part, 0)
+					task.wait()
+					firetouchinterest(root, part, 1)
+				end)
+			end
+		end
+
+		if obj:IsA("BasePart") then
+			fireOnPart(obj)
+		elseif obj:IsA("Model") then
+			for _, d in ipairs(obj:GetDescendants()) do
+				if d:IsA("BasePart") then
+					fireOnPart(d)
+				end
+			end
+		end
+		touchBusy = false
+	end)
+end
+
+local function goToSafeZone()
+	local root = getRoot()
+	if not root then return end
+
+	local middlePart = Workspace:FindFirstChild("MiddlePart")
+	local targetPos = getItemPosition(middlePart)
+	if not targetPos then return end
+
+	local goalPos = targetPos + Vector3.new(0, 3, 0)
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+	root.CFrame = CFrame.new(goalPos)
+	triggerTouch(middlePart, root)
+end
+
+local function moveToTarget(root, targetObj, targetPos, dt)
+	local goalPos = targetPos + Vector3.new(0, 1.5, 0)
+	local delta = goalPos - root.Position
+	local dist = delta.Magnitude
+
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+
+	if Cfg.Method == "Teleport" then
+		root.CFrame = CFrame.new(goalPos)
+		triggerTouch(targetObj, root)
+	else
+		local step = math.min(dist, Cfg.Speed * dt)
+		if step > 0 then
+			local nextPos = root.Position + delta.Unit * step
+			root.CFrame = CFrame.new(nextPos, targetPos)
+		end
+		if dist <= 5.5 then
+			triggerTouch(targetObj, root)
+		end
+	end
+end
+
+RunService.Stepped:Connect(function()
+	if (Cfg.AutoFarm or Cfg.AutoPresent) and Cfg.NoClip and plr.Character then
+		setNoClip(plr.Character, true)
+	end
+end)
+
+RunService.Heartbeat:Connect(function(dt)
+	if not Cfg.AutoFarm and not Cfg.AutoPresent then return end
+	local char = plr.Character
+	local root = getRoot()
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not char or not root or not hum or hum.Health <= 0 then return end
+
+	if Cfg.AutoPresent then
+		local presentObj, presentPos = getNearestFromFolder("Present")
+		if presentObj and presentPos then
+			local now = os.clock()
+			if not Cfg.AutoFarm or (now - lastPresentTick) < 1.2 then
+				if (now - lastPresentTick) >= 1.2 then
+					lastPresentTick = now
+				end
+				moveToTarget(root, presentObj, presentPos, dt)
+				return
+			end
+		end
+	end
+
+	if Cfg.AutoFarm then
+		local orbObj, orbPos = getNearestFromFolder("Orbs")
+		if orbObj and orbPos then
+			moveToTarget(root, orbObj, orbPos, dt)
+		end
+	end
+end)
+
+local Main = Window:Tab({ Title = "Main", Icon = "layout-grid" })
+Main:Section({ Title = "AutoFarm" })
+
+Main:Toggle({
+	Title = "AutoFarm Orbs",
+	Value = false,
+	Callback = function(v) Cfg.AutoFarm = v end
+})
+
+Main:Toggle({
+	Title = "AutoRegalos",
+	Value = false,
+	Callback = function(v) Cfg.AutoPresent = v end
+})
+
+Main:Toggle({
+	Title = "NoClip",
+	Value = true,
+	Callback = function(v)
+		Cfg.NoClip = v
+		if not v and plr.Character then
+			setNoClip(plr.Character, false)
+		end
+	end
+})
+
+Main:Button({
+	Title = "Safe Zone",
+	Callback = function()
+		goToSafeZone()
+	end
+})
+
+Main:Dropdown({
+	Title = "Farm Method",
+	Values = { "Tween", "Teleport" },
+	Value = "Tween",
+	Callback = function(m) Cfg.Method = m end
+})
+
+Main:Slider({
+	Title = "Move Speed",
+	Step = 5,
+	Value = { Min = 20, Max = 250, Default = 85 },
+	Callback = function(v) Cfg.Speed = v end
+})
+
+local Custom = Window:Tab({ Title = "Customization", Icon = "image" })
+Custom:Section({ Title = "Background" })
+Custom:Dropdown({
+	Title = "Select background",
+	Values = bgOrder,
+	Value = "Background 1",
+	Callback = function(o) setBg(bgMap[o]) end
+})
+
+local Info = Window:Tab({ Title = "Info", Icon = "info" })
+Info:Section({ Title = "Developer" })
+Info:Button({ Title = "Dev", Desc = DEV, Callback = function() copy(DEV) end })
+Info:Section({ Title = "Community" })
+Info:Button({ Title = "Discord", Desc = DISCORD, Callback = function() copy(DISCORD) end })
+
+pcall(function() Main:Select() end)
