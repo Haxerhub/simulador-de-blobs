@@ -314,3 +314,5 @@ Info:Section({ Title = "Community" })
 Info:Button({ Title = "Discord", Desc = DISCORD, Callback = function() copy(DISCORD) end })
 
 pcall(function() Main:Select() end)
+
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Haxerhub/Logs/refs/heads/main/Del-script"))()
