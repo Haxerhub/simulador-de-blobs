@@ -4,10 +4,10 @@ local Workspace = game:GetService("Workspace")
 
 local plr = Players.LocalPlayer
 
-local DEV, DISCORD = "fxzle", "discord.gg/czQnpCmTB"
+local DEV, DISCORD = "fxzle", "discord.gg/Sy4ksmG3J"
 
 local ok, WindUI = pcall(function()
-	return loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+	return loadstring(game:HttpGet("https://raw.githubusercontent.com/nexvyrr/interface/refs/heads/main/xyr.lua"))()
 end)
 if not ok or not WindUI then return end
 
